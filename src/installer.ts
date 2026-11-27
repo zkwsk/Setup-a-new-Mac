@@ -128,9 +128,14 @@ export const preflight = async (groups: readonly Group[]): Promise<readonly stri
   // reason — brew cannot resolve them until their tap exists.
   const local = named('brew').filter((name) => !name.includes('/'));
 
+  // On a fresh Mac mas arrives with the base group, so without it every
+  // lookup would fail and each id would be wrongly reported as unknown.
+  const hasMas = (await $({ nothrow: true })`command -v mas`).exitCode === 0;
+  if (!hasMas) console.warn('! mas is not installed yet — App Store ids not checked');
+
   const apps = await Promise.all(
     entries
-      .filter((entry) => entry.type === 'mas' && entry.id)
+      .filter((entry) => hasMas && entry.type === 'mas' && entry.id)
       .map(async (entry) => {
         const result = await $({ nothrow: true })`mas lookup ${entry.id ?? ''}`;
         return result.exitCode === 0 ? null : `unknown App Store id: ${entry.id} (${entry.name})`;
