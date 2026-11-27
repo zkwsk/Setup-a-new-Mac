@@ -13,6 +13,9 @@ export type Failure = {
 
 const brew = $({ timeout: STEP_TIMEOUT, nothrow: true });
 
+/** Intel has no bottles, so formulae compile from source and can take hours. */
+const formula = process.arch === 'x64' ? $({ nothrow: true }) : brew;
+
 type Installer = (entry: Entry, installed: ReadonlySet<string>) => Promise<Failure | null>;
 
 const failure = (what: string, result: { stderr: string; stdout: string }): Failure => ({
@@ -28,7 +31,7 @@ const installers: Record<EntryType, Installer> = {
   },
 
   brew: async (entry) => {
-    const result = await brew`brew install ${entry.name}`;
+    const result = await formula`brew install ${entry.name}`;
     return result.exitCode === 0 ? null : failure(`brew install ${entry.name}`, result);
   },
 
@@ -125,9 +128,14 @@ export const preflight = async (groups: readonly Group[]): Promise<readonly stri
   // reason — brew cannot resolve them until their tap exists.
   const local = named('brew').filter((name) => !name.includes('/'));
 
+  // On a fresh Mac mas arrives with the base group, so without it every
+  // lookup would fail and each id would be wrongly reported as unknown.
+  const hasMas = (await $({ nothrow: true })`command -v mas`).exitCode === 0;
+  if (!hasMas) console.warn('! mas is not installed yet — App Store ids not checked');
+
   const apps = await Promise.all(
     entries
-      .filter((entry) => entry.type === 'mas' && entry.id)
+      .filter((entry) => hasMas && entry.type === 'mas' && entry.id)
       .map(async (entry) => {
         const result = await $({ nothrow: true })`mas lookup ${entry.id ?? ''}`;
         return result.exitCode === 0 ? null : `unknown App Store id: ${entry.id} (${entry.name})`;
