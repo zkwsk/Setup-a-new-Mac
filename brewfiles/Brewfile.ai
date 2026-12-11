@@ -1,4 +1,5 @@
 # Local models and AI coding tools.
+brew "hf"
 brew "ollama"
 brew "pi-coding-agent"
 brew "opencode"
@@ -9,3 +10,5 @@ cask "claude-code"
 cask "chatgpt"
 cask "codex"
 cask "opencode-desktop"
+cask "antigravity"
+cask "antigravity-cli"
